@@ -15,6 +15,7 @@ let pendingScannedCode = null;
 document.addEventListener('DOMContentLoaded', () => {
   setupNavigation();
   setupSpots();
+  setupFirebaseSync();
   setupRealCameraScanner();
   setupManualTicketInput();
   setupPaymentFlow();
@@ -23,6 +24,17 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshUIFromStorage();
   startPersistentCountdown();
 });
+
+/**
+ * Sincronización en tiempo real con Firebase Realtime Database (Hardware ESP32)
+ */
+function setupFirebaseSync() {
+  if (!window.firebaseParking || !window.iotService) return;
+  window.firebaseParking.listenToSpots((remoteSpots) => {
+    window.iotService.applyRemoteSpots(remoteSpots);
+    updateSpotsCount();
+  });
+}
 
 /**
  * Transición fluida entre pantallas y sincronización de navegación

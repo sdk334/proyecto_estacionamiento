@@ -9,8 +9,14 @@ class FirebaseParkingService {
     this.STORAGE_KEY_CONFIG = 'park10_firebase_config';
     
     // Configuración con el proyecto creado en la cuenta de Firebase del usuario
-    this.defaultDatabaseUrl = 'https://park10-iot-31384-default-rtdb.firebaseio.com';
-    this.databaseUrl = localStorage.getItem(this.STORAGE_KEY_CONFIG) || this.defaultDatabaseUrl;
+    this.defaultDatabaseUrl = 'https://park10-estacionamiento-default-rtdb.firebaseio.com';
+    const savedUrl = localStorage.getItem(this.STORAGE_KEY_CONFIG);
+    if (savedUrl && savedUrl.includes('park10-iot-31384')) {
+      localStorage.removeItem(this.STORAGE_KEY_CONFIG);
+      this.databaseUrl = this.defaultDatabaseUrl;
+    } else {
+      this.databaseUrl = savedUrl || this.defaultDatabaseUrl;
+    }
     
     this.eventSources = {};
     this.isConnected = false;
@@ -87,12 +93,43 @@ class FirebaseParkingService {
   }
 
   /**
+   * Obtiene todos los cajones actuales desde Firebase
+   */
+  async fetchSpots() {
+    try {
+      const res = await fetch(this.getNodeUrl('/parking/spots'));
+      if (res.ok) {
+        const data = await res.json();
+        if (data) {
+          this.isConnected = true;
+          return data;
+        }
+      }
+    } catch (e) {
+      console.warn('[Firebase] Error obteniendo cajones:', e.message);
+    }
+    return null;
+  }
+
+  /**
    * Escucha cambios en tiempo real en los 10 cajones desde Firebase
    */
   listenToSpots(onUpdateCallback) {
     const spotsUrl = this.getNodeUrl('/parking/spots');
 
-    // Intentar conexión en tiempo real con EventSource (SSE de Firebase)
+    const syncNow = async () => {
+      const data = await this.fetchSpots();
+      if (data) onUpdateCallback(data);
+    };
+
+    // Carga inicial inmediata
+    syncNow();
+
+    // Polling ligero de respaldo cada 2s para garantizar sincronización con hardware
+    if (this.spotsPollingInterval) clearInterval(this.spotsPollingInterval);
+    this.spotsPollingInterval = setInterval(syncNow, 2000);
+
+    // Conexión en tiempo real con EventSource (SSE de Firebase: put y patch)
     try {
       if (window.EventSource) {
         if (this.eventSources['spots']) {
@@ -105,13 +142,21 @@ class FirebaseParkingService {
             const parsed = JSON.parse(event.data);
             if (parsed && parsed.data) {
               this.isConnected = true;
-              onUpdateCallback(parsed.data);
+              if (parsed.path === '/') {
+                onUpdateCallback(parsed.data);
+              } else {
+                syncNow();
+              }
             }
           } catch (err) {}
         });
 
+        es.addEventListener('patch', () => {
+          this.isConnected = true;
+          syncNow();
+        });
+
         es.onerror = () => {
-          // Fallback a polling si EventSource se desconecta
           es.close();
         };
 

@@ -8,7 +8,8 @@
     "start:totem": "python -m http.server 8081 -d totem-app",
     "sync:cliente": "powershell -Command \"Copy-Item cliente-app/index.html, cliente-app/styles.css, cliente-app/app.js, cliente-app/qr-scanner.js, cliente-app/iot-service.js, cliente-app/firebase-service.js, cliente-app/qrcode.bundle.js, cliente-app/jsqr.bundle.js -Destination cliente-app/android/app/src/main/assets/ -Force\"",
     "sync:totem": "powershell -Command \"Copy-Item totem-app/index.html, totem-app/totem.js, totem-app/styles.css, totem-app/escpos-printer.js, totem-app/firebase-totem.js, totem-app/qrcode.bundle.js -Destination totem-app/android/app/src/main/assets/ -Force\"",
-    "sync:all": "npm run sync:cliente && npm run sync:totem"
+    "sync:all": "npm run sync:cliente && npm run sync:totem",
+    "build:hosting": "powershell -Command \"New-Item -ItemType Directory -Force -Path public, public/totem | Out-Null; Copy-Item cliente-app/index.html, cliente-app/styles.css, cliente-app/app.js, cliente-app/qr-scanner.js, cliente-app/iot-service.js, cliente-app/firebase-service.js, cliente-app/qrcode.bundle.js, cliente-app/jsqr.bundle.js -Destination public/ -Force; Copy-Item totem-app/index.html, totem-app/totem.js, totem-app/styles.css, totem-app/escpos-printer.js, totem-app/firebase-totem.js, totem-app/qrcode.bundle.js -Destination public/totem/ -Force\""
   },
   "keywords": [
     "iot",

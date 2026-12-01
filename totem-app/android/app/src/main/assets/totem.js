@@ -16,7 +16,7 @@ class TotemController {
     this.updateSpotsCounter();
 
     // Actualizar disponibilidad periódicamente
-    setInterval(() => this.updateSpotsCounter(), 10000);
+    setInterval(() => this.updateSpotsCounter(), 2000);
 
     // Forzar orientación horizontal en API de pantalla web
     if (window.screen && window.screen.orientation && window.screen.orientation.lock) {

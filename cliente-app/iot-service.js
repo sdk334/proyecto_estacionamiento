@@ -74,6 +74,40 @@ class ParkingIoTService {
   }
 
   /**
+   * Aplica el estado real de los 10 sensores recibido desde Firebase (ESP32)
+   */
+  applyRemoteSpots(remoteSpots) {
+    if (!remoteSpots || typeof remoteSpots !== 'object') return this.getSpots();
+    const spots = this.getSpots();
+
+    for (let i = 1; i <= 10; i++) {
+      const key = i.toString().padStart(2, '0');
+      const remote = remoteSpots[key] ?? remoteSpots[String(i)] ?? remoteSpots[i];
+      if (!remote || typeof remote !== 'object') continue;
+
+      if (!spots[key]) {
+        spots[key] = { occupied: false, ticket: null, entryTime: null };
+      }
+
+      const isOccupied = Boolean(remote.occupied);
+      spots[key].occupied = isOccupied;
+      if (remote.ticketId || remote.ticket) {
+        spots[key].ticket = remote.ticketId || remote.ticket;
+      } else if (!isOccupied) {
+        spots[key].ticket = null;
+      }
+      if (remote.entryTime) {
+        spots[key].entryTime = remote.entryTime;
+      } else if (!isOccupied) {
+        spots[key].entryTime = null;
+      }
+    }
+
+    localStorage.setItem(this.STORAGE_KEY_SPOTS, JSON.stringify(spots));
+    return spots;
+  }
+
+  /**
    * Actualiza el estado de un sensor IoT (ocupado/libre)
    */
   updateSpot(spotId, isOccupied, ticketId = null) {

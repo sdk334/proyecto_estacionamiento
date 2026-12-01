@@ -6,8 +6,14 @@
 
 class FirebaseTotemService {
   constructor() {
-    this.defaultDatabaseUrl = 'https://park10-iot-31384-default-rtdb.firebaseio.com';
-    this.databaseUrl = localStorage.getItem('park10_firebase_config') || this.defaultDatabaseUrl;
+    this.defaultDatabaseUrl = 'https://park10-estacionamiento-default-rtdb.firebaseio.com';
+    const savedUrl = localStorage.getItem('park10_firebase_config');
+    if (savedUrl && savedUrl.includes('park10-iot-31384')) {
+      localStorage.removeItem('park10_firebase_config');
+      this.databaseUrl = this.defaultDatabaseUrl;
+    } else {
+      this.databaseUrl = savedUrl || this.defaultDatabaseUrl;
+    }
     this.eventSource = null;
     this.onPrintCommandCallback = null;
     this.onSpotsUpdateCallback = null;
