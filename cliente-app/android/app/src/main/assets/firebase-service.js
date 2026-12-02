@@ -4,6 +4,17 @@
  * y persistencia offline automática en localStorage.
  */
 
+const firebaseTicketRequests = new Map();
+let nextFirebaseTicketRequest = 0;
+window.completeFirebaseTicket = (requestId, ticket, error) => {
+  const pending = firebaseTicketRequests.get(requestId);
+  if (!pending) return;
+  clearTimeout(pending.timeout);
+  firebaseTicketRequests.delete(requestId);
+  if (error) pending.reject(new Error(error));
+  else pending.resolve(ticket);
+};
+
 class FirebaseParkingService {
   constructor() {
     this.STORAGE_KEY_CONFIG = 'park10_firebase_config';
@@ -43,6 +54,18 @@ class FirebaseParkingService {
    */
   async fetchTicket(ticketId) {
     const cleanId = ticketId.replace(/^#/, '');
+    if (window.Android?.isNativeAndroid?.()) {
+      if (!/^ET-\d{1,20}$/.test(cleanId)) throw new Error('Escanea el QR del ticket de entrada.');
+      return new Promise((resolve, reject) => {
+        const requestId = ++nextFirebaseTicketRequest;
+        const timeout = setTimeout(() => {
+          firebaseTicketRequests.delete(requestId);
+          reject(new Error('Firebase no respondió. Verifica tu conexión.'));
+        }, 10000);
+        firebaseTicketRequests.set(requestId, { resolve, reject, timeout });
+        window.Android.fetchFirebaseTicket(cleanId, requestId);
+      });
+    }
     try {
       const res = await fetch(this.getNodeUrl(`/parking/tickets/${cleanId}`));
       if (res.ok) {

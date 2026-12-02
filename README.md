@@ -58,7 +58,7 @@ c:\Users\sdk\Music\iot app\
 │   ├── app.js                  # Controlador de la aplicación del cliente
 │   ├── qr-scanner.js           # Escáner de QR con cámara real y fotos (jsQR)
 │   ├── iot-service.js          # Control de cajones, tarifas y puente Android
-│   ├── firebase-service.js     # Sincronización en la nube (Firestore)
+│   ├── firebase-service.js     # Sincronización en la nube (Realtime Database)
 │   ├── qrcode.bundle.js        # Generador offline de QR
 │   ├── jsqr.bundle.js          # Decodificador de imágenes y frames
 │   └── android/                # Proyecto nativo de Android Studio (com.park10.iot)
@@ -83,6 +83,45 @@ c:\Users\sdk\Music\iot app\
 ---
 
 ## Cómo Ejecutar y Probar
+
+### Conexión de PARK 10 con Firebase
+
+La app Cliente, el Tótem, el ESP32 y el dashboard comparten el proyecto `park10-iot-31384`. El firmware y el panel usan **Realtime Database**. Las reglas de Cloud Firestore se administran por separado.
+
+- [Consola de Realtime Database](https://console.firebase.google.com/project/park10-iot-31384/database/park10-iot-31384-default-rtdb/data)
+- [URL base de la base de datos](https://park10-iot-31384-default-rtdb.firebaseio.com)
+- [Configuración de la app web en Firebase](https://console.firebase.google.com/project/park10-iot-31384/settings/general)
+
+| Ruta REST | Uso |
+| --- | --- |
+| `/parking/spots.json` | Cajones `01` a `10`. El ESP32 publica el booleano `sensor` y el operador puede asignar un estado `manual`. |
+| `/parking/status/latido.json` | Marca de tiempo del último latido del ESP32. |
+| `/parking/status/plumillas.json` | Estado de las plumillas reportado por el ESP32. |
+| `/parking/stats.json` | Fecha y contador de entradas del ESP32. |
+| `/parking/commands.json` | Órdenes del panel y respuestas del ESP32. |
+| `/parking/tickets/{id}.json` | Ticket generado por el ESP32 al aceptar una entrada mediante el botón físico. |
+| `/parking/print_jobs/{id}.json` | Cola de tickets para la app Cliente Android. Cada orden solo puede ser tomada una vez. |
+
+**ESP32.** Abre `esp32/estacionamiento/estacionamiento.ino` en Arduino IDE. En `esp32/estacionamiento/firebase-secrets.h` escribe el SSID y la contraseña de una red Wi‑Fi de 2.4 GHz con acceso a Internet. Ese archivo contiene la cuenta del dispositivo y está excluido de Git. Si trabajas en una copia nueva, usa `firebase-secrets.example.h` como plantilla y asigna a la cuenta el rol `esp32` en `/parking_access/{uid}`. El monitor serie usa 115200 baudios. Con el ESP32 conectado a Firebase, el latido, los diez sensores y las plumillas se publican juntos cada segundo.
+
+El multiplexor mixto lleva su pin común a GPIO26. Usa C4–C13 para los diez cajones, C14 para presencia en entrada y C15 para presencia en salida. Los IR se leen en digital y detectan un vehículo con nivel bajo. La LCD I²C de 16×2 usa SDA en GPIO21 y SCL en GPIO4. El firmware detecta su dirección al arrancar.
+
+Para habilitar el cierre automático de entrada, el detector debe cubrir la zona de movimiento de la pluma y entregar nivel bajo al detectar y nivel alto al liberar. Puedes configurarlo en `firebase-secrets.h` de dos formas.
+
+- Si conservas C14 antes de la pluma, conecta el detector de paso a un GPIO independiente y define `PARK10_PIN_PASO_ENTRADA` con ese GPIO. Los GPIO sin resistencia interna requieren polarización externa compatible con 3.3 V.
+- Si C14 está en la zona de paso donde se detiene el auto para pedir su ticket, define `PARK10_C14_EN_ZONA_DE_PASO 1` y conserva el cable en C14. Cuando C14 detecta el auto, la LCD pide pulsar el botón. El botón emite el ticket y abre la pluma. La pluma baja cuando el auto deja libre C14 durante al menos 900 ms.
+
+Si la pluma se abre con la zona libre, espera a que el detector registre el paso antes de cerrar. Permanece abierta si el detector sigue ocupado o si el cierre automático está sin configurar. La salida conserva su temporizador.
+
+**Dashboard.** Ejecuta `python -m http.server 8082 --bind 127.0.0.1 --directory dashboard` desde la raíz. Abre [el panel local](http://127.0.0.1:8082), pulsa **Continuar con Google** y elige la cuenta de operador configurada en Firebase. Realtime Database requiere una sesión de Google con correo verificado y permiso de operador.
+
+**App Cliente Android.** En **Inicio**, pulsa **Continuar con Google** para ver los cajones desde Firebase. La app indica cuándo el ESP32 dejó de reportar. Al escanear un ticket impreso, consulta su folio, cajón y hora de entrada. La consulta es de lectura y el pago todavía es local. Se registró la huella SHA-1 de la clave debug de este equipo. Si compilas con otra clave de firma, registra su huella en la app correspondiente de Firebase.
+
+**Impresión desde la app Cliente.** Inicia sesión con la cuenta Google del operador. Empareja una impresora térmica Bluetooth clásica compatible con ESC/POS desde los ajustes de Android. En **Ajustes** de la app, busca la impresora, selecciónala, configura el papel de 58 u 80 mm, el encabezado, el pie y el corte según tu equipo. Activa la impresión automática, guarda y haz una impresión de prueba. Deja la app abierta y pulsa el botón físico de entrada. Si el ESP32 acepta la entrada, publica el ticket y la app lo manda a la impresora. El Tótem ya no participa en este flujo.
+
+**Salida desde la app Cliente.** La cámara se abre al entrar en **QR**. Después de escanear un ticket real, pulsa **Solicitar salida** en **Estatus**. El operador verifica el pago o permiso y pulsa **Autorizar** en el dashboard. El conductor tiene dos minutos para pulsar **Abrir pluma de salida** desde la app. Firebase consume ese permiso al enviar la orden. Para cerrar sesión, ve a **Ajustes → Cuenta**.
+
+Si la impresora falla antes del envío, la orden sigue pendiente. Si se interrumpe el envío, comprueba el papel o el estado de la orden en Firebase antes de imprimir otra copia. Las órdenes publicadas quedan en Firebase mientras el teléfono está cerrado. Las entradas pendientes de subir desde un ESP32 sin Internet se conservan en memoria hasta que recupere la red o se reinicie.
 
 ### Opción 1: En tu Navegador Web
 

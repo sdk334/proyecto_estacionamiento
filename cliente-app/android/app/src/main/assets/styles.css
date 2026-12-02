@@ -311,6 +311,55 @@ body {
   transform: scale(0.98);
 }
 
+.google-account {
+  margin-bottom: 18px;
+}
+
+.google-account[hidden] {
+  display: none;
+}
+
+.exit-action {
+  margin-bottom: 20px;
+}
+
+.exit-action p {
+  margin-bottom: 12px;
+}
+
+.exit-action button[hidden] {
+  display: none;
+}
+
+.google-account .screen-subtitle:not(:empty) {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.printer-settings,
+.printer-settings label {
+  display: grid;
+  gap: 8px;
+}
+
+.printer-settings {
+  gap: 14px;
+}
+
+.printer-settings input:not([type="checkbox"]),
+.printer-settings select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.printer-settings .printer-check {
+  display: flex;
+  align-items: center;
+}
+
 /* ==========================================================================
    PANTALLA 1: INICIO (MAPA DE LUGARES)
    ========================================================================== */
@@ -432,6 +481,11 @@ body {
 
 .parking-spot:active {
   transform: scale(0.94);
+}
+
+.parking-spot.unavailable {
+  color: var(--color-text-secondary);
+  border: 1px dashed var(--color-border-subtle);
 }
 
 .map-center-building {

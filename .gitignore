@@ -26,3 +26,10 @@ local.properties
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Credenciales locales de PARK 10
+esp32/estacionamiento/firebase-secrets.h
+park10-operador.local.json
+
+# Firebase CLI / extension cache
+.firebase/

@@ -9,13 +9,94 @@
  */
 
 let currentScanner = null;
+let startQrCamera = () => {};
 let countdownInterval = null;
 let pendingScannedCode = null;
+const nativeParking = Boolean(window.Android?.isNativeAndroid?.());
+let parkingFromFirebase = null;
+let exitRequestInFlight = false;
+
+window.updateParkingFromFirebase = state => {
+  parkingFromFirebase = state;
+  updateSpotsCount();
+};
+
+window.updateExitRequest = (ticketId, state, message) => {
+  exitRequestInFlight = false;
+  const section = document.getElementById('parking-exit');
+  if (section.dataset.ticket !== ticketId) {
+    refreshExitRequest();
+    return;
+  }
+  const button = document.getElementById('parking-exit-button');
+  document.getElementById('parking-exit-status').textContent = message;
+  button.disabled = !['new', 'approved'].includes(state);
+  button.hidden = !['new', 'approved'].includes(state);
+  button.textContent = state === 'approved' ? 'Abrir pluma de salida' : 'Solicitar salida';
+  button.dataset.action = state === 'approved' ? 'open' : 'request';
+};
+
+function refreshExitRequest(action = 'status') {
+  if (!nativeParking) return;
+  const section = document.getElementById('parking-exit');
+  const id = window.iotService.getActiveTicket()?.id.replace(/^#/, '') || '';
+  section.hidden = !/^ET-\d{1,20}$/.test(id);
+  if (section.hidden) return;
+  if (section.dataset.ticket !== id) {
+    section.dataset.ticket = id;
+    document.getElementById('parking-exit-status').textContent = 'Consultando la salida…';
+    document.getElementById('parking-exit-button').hidden = true;
+  }
+  if (exitRequestInFlight || !document.getElementById('screen-estatus').classList.contains('active-screen')) return;
+  exitRequestInFlight = true;
+  window.Android.manageParkingExit(id, action);
+}
+
+window.updateGoogleSession = ({ signedIn, email, message }) => {
+  const account = document.getElementById('google-account');
+  const button = document.getElementById('google-account-button');
+  account.hidden = false;
+  button.disabled = false;
+  button.textContent = signedIn ? 'Cerrar sesión' : 'Continuar con Google';
+  const homeButton = document.getElementById('home-google-login');
+  homeButton.hidden = signedIn;
+  homeButton.disabled = false;
+  document.getElementById('google-account-status').textContent = message || email;
+  if (message && document.getElementById('screen-inicio').classList.contains('active-screen')) showToast(message);
+};
 
 document.addEventListener('DOMContentLoaded', () => {
+  const googleButton = document.getElementById('google-account-button');
+  googleButton.addEventListener('click', () => {
+    googleButton.disabled = true;
+    window.Android.toggleGoogleSession();
+  });
+  const homeGoogle = document.getElementById('home-google-login');
+  homeGoogle.addEventListener('click', () => {
+    homeGoogle.disabled = true;
+    window.Android.toggleGoogleSession();
+  });
   setupNavigation();
-  setupSpots();
+  if (nativeParking) {
+    setInterval(updateSpotsCount, 3000);
+    document.getElementById('parking-exit-button').addEventListener('click', event => {
+      if (exitRequestInFlight) return;
+      event.currentTarget.disabled = true;
+      refreshExitRequest(event.currentTarget.dataset.action);
+    });
+    setInterval(refreshExitRequest, 3500);
+  } else {
+    setupSpots();
+  }
   setupRealCameraScanner();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      currentScanner?.stopCamera();
+      resetCameraViewfinder();
+    } else if (document.getElementById('screen-escanear-qr').classList.contains('active-screen')) {
+      startQrCamera();
+    }
+  });
   setupManualTicketInput();
   setupPaymentFlow();
   setupEstatusScreen();
@@ -41,6 +122,7 @@ function showScreen(screenId, activeTab = null) {
   if (target) {
     target.classList.add('active-screen');
     target.scrollTop = 0;
+    if (screenId === 'screen-escanear-qr') startQrCamera();
   }
 
   // Determinar tab activo
@@ -58,6 +140,7 @@ function showScreen(screenId, activeTab = null) {
 
   // Refrescar datos y renderizar QR
   refreshUIFromStorage();
+  refreshExitRequest();
 }
 
 /**
@@ -173,6 +256,8 @@ function setupNavigation() {
         showScreen('screen-escanear-qr', 'qr');
       } else if (tabName === 'estatus') {
         showScreen('screen-estatus', 'estatus');
+      } else if (tabName === 'ajustes') {
+        showScreen('screen-ajustes', 'ajustes');
       }
     });
   });
@@ -228,28 +313,36 @@ function setupSpots() {
 
 function updateSpotsCount() {
   if (!window.iotService) return;
-  const spots = window.iotService.getSpots();
-  let freeCount = 0;
-
-  for (const [num, data] of Object.entries(spots)) {
-    if (!data.occupied) freeCount++;
-  }
+  const state = parkingFromFirebase;
+  const local = window.iotService.getSpots();
+  const spots = nativeParking
+    ? state?.spots || {}
+    : Object.fromEntries(Object.entries(local).map(([id, data]) => [id, data.occupied ? 'ocupado' : 'libre']));
+  const statuses = Object.values(spots);
+  const freeCount = statuses.filter(status => status === 'libre').length;
+  const live = state?.connected && state.heartbeat && Date.now() + state.offset - state.heartbeat < 15000;
 
   const freeDisplay = document.getElementById('display-free-spots');
   if (freeDisplay) {
-    freeDisplay.textContent = freeCount < 10 ? `0${freeCount}` : `${freeCount}`;
+    freeDisplay.textContent = nativeParking && statuses.length !== 10 ? '—' : String(freeCount).padStart(2, '0');
+  }
+  if (nativeParking) {
+    const message = !state?.signedIn ? 'Inicia sesión con Google para ver los cajones.'
+      : state.denied ? 'Firebase rechazó la lectura de los cajones.'
+      : !state.connected ? 'Sin conexión con Firebase.'
+      : statuses.length !== 10 ? 'Cargando cajones de Firebase…'
+      : live ? 'Disponibilidad en vivo'
+      : 'Última lectura disponible. ESP32 sin señal.';
+    document.getElementById('parking-data-status').textContent = message;
   }
 
   const spotElements = document.querySelectorAll('.parking-spot');
   spotElements.forEach(el => {
-    const num = el.dataset.spot;
-    if (spots[num]?.occupied) {
-      el.classList.remove('free');
-      el.classList.add('occupied');
-    } else {
-      el.classList.remove('occupied');
-      el.classList.add('free');
-    }
+    const status = spots[el.dataset.spot];
+    el.classList.toggle('free', status === 'libre');
+    el.classList.toggle('occupied', status === 'ocupado');
+    el.classList.toggle('unavailable', status === 'mantenimiento' || !status);
+    el.setAttribute('aria-label', `Lugar ${el.dataset.spot}: ${status || 'sin datos'}`);
   });
 }
 
@@ -275,30 +368,40 @@ function setupRealCameraScanner() {
 
   // Botón Abrir Cámara
   if (btnStartCamera) {
-    btnStartCamera.addEventListener('click', async () => {
-      if (currentScanner.isScanning) {
-        currentScanner.stopCamera();
-        resetCameraViewfinder();
-        btnStartCamera.innerHTML = `<span>Abrir cámara para escanear</span>`;
-        return;
-      }
+    startQrCamera = async () => {
+      if (currentScanner.isScanning || currentScanner.isStarting) return;
 
       btnStartCamera.innerHTML = `<span>Accediendo a la cámara...</span>`;
       btnStartCamera.style.opacity = '0.75';
 
       const res = await currentScanner.startCamera();
+      if (res.cancelled) return;
       if (res.success) {
+        torchEnabled = false;
         videoEl.style.display = 'block';
         laser.style.display = 'block';
         dummyGrid.style.display = 'none';
         btnStartCamera.innerHTML = `<span>Detener escáner</span>`;
         btnStartCamera.style.opacity = '1';
-        if (btnTorch) btnTorch.style.display = 'block';
+        if (btnTorch) {
+          btnTorch.style.display = 'block';
+          btnTorch.textContent = '⚡ Flash OFF';
+        }
         showToast('Enfoca el código QR de tu ticket');
       } else {
         btnStartCamera.innerHTML = `<span>Abrir cámara para escanear</span>`;
         btnStartCamera.style.opacity = '1';
         showToast(`Cámara no disponible (${res.error}). Usa la carga de foto o ingreso manual.`);
+      }
+    };
+    btnStartCamera.addEventListener('click', () => {
+      if (currentScanner.isScanning || currentScanner.isStarting) {
+        currentScanner.stopCamera();
+        resetCameraViewfinder();
+        btnStartCamera.innerHTML = '<span>Abrir cámara para escanear</span>';
+        btnStartCamera.style.opacity = '1';
+      } else {
+        startQrCamera();
       }
     });
   }
@@ -378,6 +481,11 @@ function resetCameraViewfinder() {
   const videoEl = document.getElementById('camera-video-stream');
   const laser = document.getElementById('scanner-laser');
   const dummyGrid = document.getElementById('qr-dummy-grid');
+  const button = document.getElementById('btn-start-camera');
+  if (button) {
+    button.textContent = 'Abrir cámara para escanear';
+    button.style.opacity = '1';
+  }
   const btnStartCamera = document.getElementById('btn-start-camera');
   const btnTorch = document.getElementById('btn-toggle-torch');
 
@@ -393,6 +501,7 @@ function resetCameraViewfinder() {
  * REGLA: Bloquea si ya existe un ticket activo diferente
  */
 async function handleScannedTicket(ticketCode) {
+  currentScanner?.stopCamera();
   resetCameraViewfinder();
 
   // Validar si tiene permitido escanear este ticket
@@ -491,7 +600,7 @@ function setupBlockedTicketModal() {
             showToast(`Nuevo ticket ${ticket.id} activo`);
             showScreen('screen-estatus', 'estatus');
           } catch (e) {
-            console.error(e);
+            showToast(e.message);
           }
         }, 200);
       } else {
@@ -555,7 +664,7 @@ function setupPaymentFlow() {
         btnConfirmPay.style.opacity = '1';
 
         window.iotService.hapticFeedback([100, 60, 100]);
-        showToast('¡Pago registrado con éxito! Tienes 20 minutos para salir.');
+        showToast('Pago simulado. Consulta la salida en Estatus.');
 
         showScreen('screen-ticket-pagado', 'qr');
       }, 500);

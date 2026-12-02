@@ -142,6 +142,8 @@ if /i "%COMPILAR%"=="S" (
     copy /y "%ROOT_DIR%\cliente-app\app.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\styles.css" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\firebase-service.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
+    copy /y "%ROOT_DIR%\cliente-app\escpos-printer.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
+    copy /y "%ROOT_DIR%\cliente-app\ticket-printer.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\iot-service.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\qr-scanner.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\qrcode.bundle.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
@@ -214,6 +216,8 @@ if /i "%COMPILAR%"=="S" (
     copy /y "%ROOT_DIR%\cliente-app\app.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\styles.css" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\firebase-service.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
+    copy /y "%ROOT_DIR%\cliente-app\escpos-printer.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
+    copy /y "%ROOT_DIR%\cliente-app\ticket-printer.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\iot-service.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\qr-scanner.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul
     copy /y "%ROOT_DIR%\cliente-app\qrcode.bundle.js" "%ROOT_DIR%\cliente-app\android\app\src\main\assets\" >nul

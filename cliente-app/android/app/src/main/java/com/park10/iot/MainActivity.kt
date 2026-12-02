@@ -33,17 +33,41 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.ClearCredentialException
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.lifecycle.lifecycleScope
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private val parkingData = ParkingData { script ->
+        if (!isDestroyed && ::webView.isInitialized && webView.url == APP_URL) {
+            webView.evaluateJavascript(script, null)
+        }
+    }
     private var pendingCameraPermissionRequest: PermissionRequest? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private val auth by lazy { FirebaseAuth.getInstance() }
+    private val credentialManager by lazy { CredentialManager.create(this) }
+    private var changingGoogleSession = false
 
     companion object {
         const val CHANNEL_ID = "park10_notifications"
         const val NOTIFICATION_ID = 1001
         private const val TAG = "Park10_Android14"
+        private const val APP_URL = "file:///android_asset/index.html"
     }
 
     // Registrador de permiso de cámara (Android 14+)
@@ -108,12 +132,14 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(webView)
 
+        val ticketPrinter = MobileTicketPrinter(this, webView, APP_URL)
+        webView.addJavascriptInterface(ticketPrinter, "AndroidPrinter")
         configureWebViewSettings()
         setupWebViewClients()
         setupBackNavigation()
 
         // Cargar los archivos HTML, CSS y JavaScript integrados
-        webView.loadUrl("file:///android_asset/index.html")
+        webView.loadUrl(APP_URL)
     }
 
     private fun createNotificationChannel() {
@@ -200,6 +226,61 @@ class MainActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 // Notificar al frontend que está corriendo en Android nativo 14+
                 view?.evaluateJavascript("window.isAndroidNativeApp = true;", null)
+                publishGoogleSession()
+            }
+        }
+    }
+
+    private fun publishGoogleSession(message: String = "") {
+        if (webView.url != APP_URL) return
+        val user = auth.currentUser
+        val state = JSONObject()
+            .put("signedIn", user != null)
+            .put("email", user?.email.orEmpty())
+            .put("message", message)
+        webView.evaluateJavascript("window.updateGoogleSession?.($state);", null)
+        parkingData.syncUser(user?.uid)
+    }
+
+    override fun onDestroy() {
+        parkingData.close()
+        super.onDestroy()
+    }
+
+    private fun changeGoogleSession() {
+        if (changingGoogleSession || webView.url != APP_URL) return
+        changingGoogleSession = true
+        lifecycleScope.launch {
+            var message = ""
+            try {
+                if (auth.currentUser != null) {
+                    auth.signOut()
+                    credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                } else {
+                    val option = GetSignInWithGoogleOption.Builder(getString(R.string.default_web_client_id)).build()
+                    val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                    val credential = credentialManager.getCredential(this@MainActivity, request).credential
+                    if (credential !is CustomCredential ||
+                        credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                    ) {
+                        message = "Selecciona una cuenta de Google."
+                    } else {
+                        val google = GoogleIdTokenCredential.createFrom(credential.data)
+                        auth.signInWithCredential(GoogleAuthProvider.getCredential(google.idToken, null)).await()
+                    }
+                }
+            } catch (_: GetCredentialCancellationException) {
+                message = "Se canceló el inicio de sesión."
+            } catch (_: ClearCredentialException) {
+                // La sesión de Firebase ya se cerró.
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "No se pudo cambiar la sesión de Google", e)
+                message = "No se pudo iniciar sesión con Google."
+            } finally {
+                changingGoogleSession = false
+                if (!isDestroyed) publishGoogleSession(message)
             }
         }
     }
@@ -231,6 +312,25 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun isNativeAndroid(): Boolean = true
+
+        @JavascriptInterface
+        fun toggleGoogleSession() = runOnUiThread { changeGoogleSession() }
+
+        @JavascriptInterface
+        fun fetchFirebaseTicket(ticketId: String, requestId: Int) = runOnUiThread {
+            if (webView.url == APP_URL && ticketId.matches(Regex("ET-[0-9]{1,20}"))) {
+                lifecycleScope.launch { parkingData.fetchTicket(ticketId, requestId) }
+            }
+        }
+
+        @JavascriptInterface
+        fun manageParkingExit(ticketId: String, action: String) = runOnUiThread {
+            if (webView.url == APP_URL && ticketId.matches(Regex("ET-[0-9]{1,20}")) &&
+                action in listOf("status", "request", "open")
+            ) {
+                lifecycleScope.launch { parkingData.exitTicket(ticketId, action) }
+            }
+        }
 
         @JavascriptInterface
         fun vibrate(durationMs: Long) {

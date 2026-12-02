@@ -15,6 +15,8 @@ class RealQRScanner {
     this.onScan = onScanCallback;
     this.stream = null;
     this.isScanning = false;
+    this.isStarting = false;
+    this.cameraRequest = 0;
     this.animFrameId = null;
     this.hasBarcodeDetector = ('BarcodeDetector' in window);
     this.detector = null;
@@ -33,6 +35,8 @@ class RealQRScanner {
    * Inicia la cámara real del dispositivo (Android 14+)
    */
   async startCamera() {
+    const request = ++this.cameraRequest;
+    this.isStarting = true;
     try {
       const constraints = {
         video: {
@@ -43,21 +47,31 @@ class RealQRScanner {
         audio: false
       };
 
-      this.stream = await navigator.mediaDevices.getUserMedia(constraints);
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      if (request !== this.cameraRequest) {
+        stream.getTracks().forEach(track => track.stop());
+        return { cancelled: true };
+      }
+      this.stream = stream;
       this.video.srcObject = this.stream;
       this.video.setAttribute("playsinline", "true");
       await this.video.play();
+      if (request !== this.cameraRequest) return { cancelled: true };
 
       this.isScanning = true;
-      this.scanLoop();
+      this.scanLoop(request);
       return { success: true };
     } catch (err) {
+      if (request !== this.cameraRequest) return { cancelled: true };
+      this.stopCamera();
       console.error("Error al acceder a la cámara:", err);
       return {
         success: false,
         error: err.name || "PermissionDenied",
         message: err.message
       };
+    } finally {
+      if (request === this.cameraRequest) this.isStarting = false;
     }
   }
 
@@ -65,6 +79,8 @@ class RealQRScanner {
    * Detiene el flujo de la cámara
    */
   stopCamera() {
+    this.cameraRequest++;
+    this.isStarting = false;
     this.isScanning = false;
     if (this.animFrameId) {
       cancelAnimationFrame(this.animFrameId);
@@ -82,14 +98,15 @@ class RealQRScanner {
   /**
    * Bucle continuo de detección de frames
    */
-  async scanLoop() {
-    if (!this.isScanning) return;
+  async scanLoop(request) {
+    if (!this.isScanning || request !== this.cameraRequest) return;
 
     if (this.video.readyState === this.video.HAVE_ENOUGH_DATA) {
       // 1. Intentar con BarcodeDetector nativo de Android 14
       if (this.hasBarcodeDetector && this.detector) {
         try {
           const barcodes = await this.detector.detect(this.video);
+          if (request !== this.cameraRequest) return;
           if (barcodes.length > 0 && barcodes[0].rawValue) {
             this.handleDetectedCode(barcodes[0].rawValue);
             return;
@@ -121,7 +138,7 @@ class RealQRScanner {
     }
 
     if (this.isScanning) {
-      this.animFrameId = requestAnimationFrame(() => this.scanLoop());
+      this.animFrameId = requestAnimationFrame(() => this.scanLoop(request));
     }
   }
 
@@ -142,7 +159,6 @@ class RealQRScanner {
               if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
                 URL.revokeObjectURL(objectUrl);
                 const code = barcodes[0].rawValue;
-                this.handleDetectedCode(code);
                 resolve({ success: true, code });
                 return;
               }
@@ -161,7 +177,6 @@ class RealQRScanner {
             const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
             const code = window.jsQR(imageData.data, imageData.width, imageData.height);
             if (code && code.data) {
-              this.handleDetectedCode(code.data);
               resolve({ success: true, code: code.data });
               return;
             }

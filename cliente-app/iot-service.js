@@ -29,6 +29,14 @@ class ParkingIoTService {
    * Inicializa datos en almacenamiento local persistente
    */
   initDefaultData() {
+    if (window.Android?.isNativeAndroid?.()) {
+      const ticket = this.getRawCurrentTicket();
+      // Ese folio fijo se precargaba como ejemplo en las versiones anteriores.
+      if (ticket?.id === '#ET-00042' && ticket.spot === '06') {
+        localStorage.removeItem(this.STORAGE_KEY_CURRENT);
+      }
+      return;
+    }
     if (!localStorage.getItem(this.STORAGE_KEY_SPOTS)) {
       const initialSpots = {
         '01': { occupied: true, ticket: '#ET-00038', entryTime: Date.now() - (80 * 60 * 1000) },
@@ -245,6 +253,7 @@ class ParkingIoTService {
    */
   async resolveTicket(scannedCode, force = false) {
     if (!scannedCode) return this.getActiveTicket();
+    const native = Boolean(window.Android?.isNativeAndroid?.());
 
     if (!force) {
       const check = this.canScanTicket(scannedCode);
@@ -283,6 +292,7 @@ class ParkingIoTService {
 
     // 3. Si es un cajón de estacionamiento (ej. "02", "Lugar 02")
     if (this.isSpotCode(raw)) {
+      if (native) throw new Error('Escanea el QR del ticket de entrada.');
       const spotNum = this.extractSpotNumber(raw);
       if (spotNum) {
         const spots = this.getSpots();
@@ -307,6 +317,7 @@ class ParkingIoTService {
             id: fbData.id || ticketId,
             spot: fbData.spot || '06',
             entryTime: fbData.entryTime || Date.now(),
+            hourlyRate: fbData.hourlyRate,
             paid: fbData.status === 'PAID',
             paidTime: fbData.paidAt || null,
             exitDeadline: fbData.exitDeadline || null,
@@ -317,9 +328,11 @@ class ParkingIoTService {
           return this.calculateTicketDetails(ticket);
         }
       } catch (e) {
+        if (native) throw e;
         console.warn('[IoT] Error consultando Firebase para ticket:', e);
       }
     }
+    if (native) throw new Error('Ticket no encontrado en Firebase.');
 
     // 6. Verificar en cajones locales o crear sesión
     const spots = this.getSpots();
@@ -410,7 +423,7 @@ class ParkingIoTService {
 
     // Tarifa: Mínimo 1 hora, redondeo hacia arriba por fracción
     const hoursToBill = Math.max(1, Math.ceil(elapsedMinutes / 60));
-    const totalDue = (hoursToBill * this.HOURLY_RATE).toFixed(2);
+    const totalDue = (hoursToBill * (ticket.hourlyRate ?? this.HOURLY_RATE)).toFixed(2);
 
     // Formato hh:mm
     const formattedElapsed = `${elapsedHours < 10 ? '0' : ''}${elapsedHours}:${remMinutes < 10 ? '0' : ''}${remMinutes}`;

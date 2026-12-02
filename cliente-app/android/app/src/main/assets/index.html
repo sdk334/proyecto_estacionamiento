@@ -46,13 +46,15 @@
         <header class="screen-header">
           <span class="app-category-badge">PARK / 10</span>
           <h2 class="screen-title">Inicio</h2>
-          <p class="screen-subtitle">Espacios disponibles ahora</p>
+          <p class="screen-subtitle" id="parking-data-status" role="status">Espacios disponibles ahora</p>
         </header>
+
+        <button id="home-google-login" class="btn-primary-dark google-account" type="button" hidden>Continuar con Google</button>
 
         <!-- Contador Grande de Lugares Libres -->
         <div class="hero-counter-section">
           <div class="counter-digits-wrapper">
-            <span class="counter-big-number" id="display-free-spots">06</span>
+            <span class="counter-big-number" id="display-free-spots">—</span>
             <span class="counter-total-fraction">/ 10</span>
           </div>
           <p class="counter-caption">lugares libres</p>
@@ -352,7 +354,7 @@
         <!-- Código QR validado para abrir la pluma de salida -->
         <div class="ticket-qr-display-card">
           <canvas id="paid-ticket-qr-canvas" width="170" height="170"></canvas>
-          <p class="qr-scan-hint">Presenta este código al lector de la pluma de salida</p>
+          <p class="qr-scan-hint">Consulta la autorización de salida en Estatus.</p>
         </div>
 
         <hr class="divider-line">
@@ -405,6 +407,12 @@
           <h2 class="screen-title">Estatus</h2>
           <p class="screen-subtitle">Consulta de salida y pago</p>
         </header>
+
+        <section id="parking-exit" class="exit-action" hidden>
+          <h3 class="section-label">Salida</h3>
+          <p id="parking-exit-status" class="screen-subtitle" role="status"></p>
+          <button id="parking-exit-button" class="btn-primary-dark" type="button">Solicitar salida</button>
+        </section>
 
         <!-- VISTA ÚNICA DINÁMICA DEPENDIENDO DEL QR: SIN TICKET, PENDIENTE O PAGADO -->
         <!-- VISTA C: SIN TICKET ACTIVO -->
@@ -513,7 +521,7 @@
 
           <div class="status-notice-banner notice-paid">
             <span>✅</span>
-            <span>Tu salida está autorizada. Dirígete a la pluma y escanea tu ticket antes de que expire el tiempo de
+            <span>Consulta el permiso de salida en esta pantalla antes de que expire el tiempo de
               tolerancia.</span>
           </div>
 
@@ -536,10 +544,36 @@
       <!-- ====================================================================
            BARRA DE NAVEGACIÓN INFERIOR (INICIO · QR · ESTATUS)
            ==================================================================== -->
+      <div id="screen-ajustes" class="phone-content screen-view">
+        <header class="screen-header">
+          <h2 class="screen-title">Ajustes</h2>
+          <p class="screen-subtitle">Impresión de tickets</p>
+        </header>
+        <form id="printer-settings" class="printer-settings">
+          <label>Impresora Bluetooth <select id="printer-device"></select></label>
+          <button id="printer-refresh" class="btn-modal-secondary" type="button">Buscar impresoras emparejadas</button>
+          <label>Papel <select id="printer-paper"><option value="58">58 mm</option><option value="80">80 mm</option></select></label>
+          <label>Encabezado <input id="printer-title" maxlength="24" value="PARK / 10"></label>
+          <label>Pie del ticket <input id="printer-footer" maxlength="48" value="Gracias por su visita"></label>
+          <label class="printer-check"><input id="printer-cut" type="checkbox"> Cortar el papel al terminar</label>
+          <label class="printer-check"><input id="printer-auto" type="checkbox"> Imprimir al pulsar el botón de entrada</label>
+          <button class="btn-primary-dark" type="submit">Guardar ajustes</button>
+          <button id="printer-test" class="btn-modal-secondary" type="button">Imprimir ticket de prueba</button>
+          <p id="printer-status" class="screen-subtitle" role="status"></p>
+        </form>
+        <section id="google-account" class="google-account" hidden aria-label="Cuenta de Google">
+          <hr class="divider-line">
+          <h3 class="section-label">Cuenta</h3>
+          <p id="google-account-status" class="screen-subtitle" role="status"></p>
+          <button id="google-account-button" class="btn-modal-secondary" type="button">Continuar con Google</button>
+        </section>
+      </div>
+
       <nav class="phone-bottom-nav">
         <button class="nav-tab-item active" data-tab="inicio">Inicio</button>
         <button class="nav-tab-item" data-tab="qr">QR</button>
         <button class="nav-tab-item" data-tab="estatus">Estatus</button>
+        <button class="nav-tab-item" data-tab="ajustes">Ajustes</button>
       </nav>
 
       <!-- Modal de Bloqueo: Ticket Activo en Curso -->
@@ -579,6 +613,8 @@
   <script src="jsqr.bundle.js"></script>
   <!-- Sincronización en tiempo real con Firebase Realtime Database -->
   <script src="firebase-service.js"></script>
+  <script src="escpos-printer.js"></script>
+  <script src="ticket-printer.js"></script>
   <!-- Scripts del Sistema IoT y Lector QR Real -->
   <script src="iot-service.js"></script>
   <script src="qr-scanner.js"></script>

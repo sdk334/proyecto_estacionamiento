@@ -2,6 +2,7 @@
   "project_info": {
     "project_number": "125341678605",
     "project_id": "park10-iot-31384",
+    "firebase_url": "https://park10-iot-31384-default-rtdb.firebaseio.com",
     "storage_bucket": "park10-iot-31384.firebasestorage.app"
   },
   "client": [

@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "125341678605",
+    "firebase_url": "https://park10-iot-31384-default-rtdb.firebaseio.com",
     "project_id": "park10-iot-31384",
     "storage_bucket": "park10-iot-31384.firebasestorage.app"
   },
@@ -12,7 +13,12 @@
           "package_name": "com.park10.iot"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "125341678605-7nl9iojslih1th650pns5rscpod1d122.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDAmKEn5srOFJl3RYAFztd5x2YujGZegj8"
@@ -20,18 +26,36 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "125341678605-7nl9iojslih1th650pns5rscpod1d122.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:125341678605:android:c535f936f772a595882944",
+        "mobilesdk_app_id": "1:125341678605:android:c4d85d0d611a7252882944",
         "android_client_info": {
-          "package_name": "com.park10.totem"
+          "package_name": "com.park10.iot.debug"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "125341678605-oe2sb17utp37j5mmpqqp6q17b33e1vk4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.park10.iot.debug",
+            "certificate_hash": "0ec21be9a8f2d5a1b168979eeda845829df17086"
+          }
+        },
+        {
+          "client_id": "125341678605-7nl9iojslih1th650pns5rscpod1d122.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDAmKEn5srOFJl3RYAFztd5x2YujGZegj8"
@@ -39,7 +63,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "125341678605-7nl9iojslih1th650pns5rscpod1d122.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

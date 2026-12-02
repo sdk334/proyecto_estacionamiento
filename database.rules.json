@@ -1,0 +1,172 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "parking_access": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "parking": {
+      "spots": {
+        ".read": "auth != null && ((auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())) || root.child('parking_access').child(auth.uid).val() === 'esp32')",
+        "$spot": {
+          "sensor": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && $spot.matches(/^(0[1-9]|10)$/)",
+            ".write": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32' && $spot.matches(/^(0[1-9]|10)$/) && newData.isBoolean()"
+          },
+          "manual": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && $spot.matches(/^(0[1-9]|10)$/)",
+            ".write": "auth != null && (auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())) && $spot.matches(/^(0[1-9]|10)$/)",
+            ".validate": "newData.val() === 'libre' || newData.val() === 'ocupado' || newData.val() === 'mantenimiento'"
+          }
+        }
+      },
+      "status": {
+        ".read": "auth != null && ((auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())) || root.child('parking_access').child(auth.uid).val() === 'esp32')",
+        "latido": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true",
+          ".write": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32' && newData.isNumber()"
+        },
+        "plumillas": {
+          "$gate": {
+            ".write": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32' && ($gate === 'entrada' || $gate === 'salida') && newData.isBoolean()"
+          }
+        }
+      },
+      "stats": {
+        ".read": "auth != null && ((auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())) || root.child('parking_access').child(auth.uid).val() === 'esp32')",
+        "entradasHoy": {
+          ".write": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32' && newData.isNumber() && newData.val() >= 0"
+        },
+        "dia": {
+          ".write": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32' && newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        }
+      },
+      "commands": {
+        ".read": "auth != null && ((auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())) || root.child('parking_access').child(auth.uid).val() === 'esp32')",
+        "$gate": {
+          ".write": "(auth != null && (auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())) && ($gate === 'gate_entrada' || $gate === 'gate_salida') && newData.child('trigger').val() === true && newData.child('timestamp').isNumber() && newData.child('timestamp').val() >= now - 15000 && newData.child('timestamp').val() <= now + 5000 && !newData.child('resultado').exists()) || (auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && $gate === 'gate_salida' && newData.child('exitTicket').isString() && newData.child('exitTicket').val().matches(/^ET-[0-9]{1,20}$/) && newData.child('exitUid').val() === auth.uid && root.child('parking').child('exit_requests').child(newData.child('exitTicket').val()).child('uid').val() === auth.uid && root.child('parking').child('exit_requests').child(newData.child('exitTicket').val()).child('state').val() === 'approved' && root.child('parking').child('exit_requests').child(newData.child('exitTicket').val()).child('approvedAt').isNumber() && root.child('parking').child('exit_requests').child(newData.child('exitTicket').val()).child('approvedAt').val() >= now - 120000 && newData.parent().parent().child('exit_requests').child(newData.child('exitTicket').val()).child('state').val() === 'used' && (data.child('trigger').val() !== true || data.child('timestamp').val() < now - 15000) && newData.child('trigger').val() === true && newData.child('timestamp').isNumber() && newData.child('timestamp').val() >= now - 7000 && newData.child('timestamp').val() <= now + 3000 && !newData.child('resultado').exists())",
+          "trigger": {
+            ".write": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32' && ($gate === 'gate_entrada' || $gate === 'gate_salida') && data.val() === true && newData.val() === false"
+          },
+          "timestamp": {
+            ".validate": "newData.isNumber()"
+          },
+          "resultado": {
+            ".write": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32' && ($gate === 'gate_entrada' || $gate === 'gate_salida') && data.parent().child('trigger').val() === false && newData.exists()",
+            ".validate": "newData.val() === 'ok' || newData.val() === 'lleno' || newData.val() === 'abierta'"
+          },
+          "$other": {
+            ".validate": false
+          },
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && $gate === 'gate_salida' && data.child('exitUid').val() === auth.uid",
+          "exitUid": {
+            ".validate": "newData.isString() && $gate === 'gate_salida'"
+          },
+          "exitTicket": {
+            ".validate": "newData.isString() && $gate === 'gate_salida' && newData.val().matches(/^ET-[0-9]{1,20}$/)"
+          }
+        }
+      },
+      "tickets": {
+        "$id": {
+          ".validate": "newData.hasChildren(['id', 'spot', 'entryTime', 'status', 'hourlyRate', 'createdFrom'])",
+          "id": {
+            ".validate": "newData.val() === '#' + $id"
+          },
+          "spot": {
+            ".validate": "newData.isString() && newData.val().matches(/^(0[1-9]|10)$/)"
+          },
+          "entryTime": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 5000"
+          },
+          "status": {
+            ".validate": "newData.val() === 'UNPAID'"
+          },
+          "hourlyRate": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "createdFrom": {
+            ".validate": "newData.val() === 'esp32_entry'"
+          },
+          "$other": {
+            ".validate": false
+          },
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (data.child('createdFrom').val() === 'esp32_entry' || root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())",
+          ".write": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32' && $id.matches(/^ET-[0-9]{1,20}$/) && !data.exists() && newData.exists()"
+        }
+      },
+      "print_jobs": {
+        ".read": "auth != null && (auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val()))",
+        ".indexOn": [
+          "state"
+        ],
+        "$id": {
+          ".read": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32'",
+          ".write": "auth != null && root.child('parking_access').child(auth.uid).val() === 'esp32' && $id.matches(/^ET-[0-9]{1,20}$/) && !data.exists() && newData.child('state').val() === 'pending' && !newData.child('claimUid').exists()",
+          ".validate": "newData.hasChildren(['ticket', 'state'])",
+          "ticket": {
+            ".validate": "newData.hasChildren(['id', 'spot', 'entryTime', 'status', 'hourlyRate', 'createdFrom'])",
+            "id": {
+              ".validate": "newData.val() === '#' + $id"
+            },
+            "spot": {
+              ".validate": "newData.isString() && newData.val().matches(/^(0[1-9]|10)$/)"
+            },
+            "entryTime": {
+              ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 5000"
+            },
+            "status": {
+              ".validate": "newData.val() === 'UNPAID'"
+            },
+            "hourlyRate": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "createdFrom": {
+              ".validate": "newData.val() === 'esp32_entry'"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "state": {
+            ".write": "auth != null && (auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())) && ((data.val() === 'pending' && newData.val() === 'printing' && !data.parent().child('claimUid').exists() && newData.parent().child('claimUid').val() === auth.uid) || (data.val() === 'printing' && data.parent().child('claimUid').val() === auth.uid && (newData.val() === 'sent' || newData.val() === 'review')))"
+          },
+          "claimUid": {
+            ".write": "auth != null && (auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())) && !data.exists() && data.parent().child('state').val() === 'pending' && newData.val() === auth.uid && newData.parent().child('state').val() === 'printing'"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "exit_requests": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val()))",
+        ".indexOn": [
+          "state"
+        ],
+        "$id": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (!data.exists() || data.child('uid').val() === auth.uid)",
+          ".write": "newData.exists() && $id.matches(/^ET-[0-9]{1,20}$/) && ((auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && !data.exists() && root.child('parking').child('tickets').child($id).child('createdFrom').val() === 'esp32_entry' && newData.child('uid').val() === auth.uid && newData.child('state').val() === 'requested' && newData.child('requestedAt').val() === now && !newData.child('approvedAt').exists()) || ((auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && (root.child('parking_access').child(auth.uid).val() === 'operator' || auth.token.email === root.child('parking_operator_email').val())) && data.exists() && newData.child('uid').val() === data.child('uid').val() && newData.child('requestedAt').val() === data.child('requestedAt').val() && newData.child('state').val() === 'approved' && newData.child('approvedAt').val() === now) || (auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && data.child('uid').val() === auth.uid && newData.child('uid').val() === data.child('uid').val() && newData.child('requestedAt').val() === data.child('requestedAt').val() && data.child('approvedAt').isNumber() && data.child('approvedAt').val() >= now - 120000 && newData.child('approvedAt').val() === data.child('approvedAt').val() && data.child('state').val() === 'approved' && newData.child('state').val() === 'used' && newData.parent().parent().child('commands').child('gate_salida').child('exitTicket').val() === $id && newData.parent().parent().child('commands').child('gate_salida').child('exitUid').val() === auth.uid && newData.parent().parent().child('commands').child('gate_salida').child('trigger').val() === true && newData.parent().parent().child('commands').child('gate_salida').child('timestamp').isNumber() && newData.parent().parent().child('commands').child('gate_salida').child('timestamp').val() >= now - 7000 && newData.parent().parent().child('commands').child('gate_salida').child('timestamp').val() <= now + 3000))",
+          ".validate": "newData.hasChildren(['uid','requestedAt','state'])",
+          "uid": {
+            ".validate": "newData.isString()"
+          },
+          "requestedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "state": {
+            ".validate": "newData.val() === 'requested' || newData.val() === 'approved' || newData.val() === 'used'"
+          },
+          "approvedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}
